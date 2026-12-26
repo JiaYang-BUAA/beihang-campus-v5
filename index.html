@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="北航三校区 V5 楼名导览。查找学院路、沙河、杭州国际校园的楼栋、简称和分座。支持三维全景和轻量平面图。">
+  <meta name="theme-color" content="#102d3e"><title>北航三校区 · V5 楼名导览</title>
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="./style.css">
+  <script type="importmap">{"imports":{"three":"./assets/vendor/three.module.js","three/addons/":"./assets/vendor/addons/"}}</script>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <a class="brand" href="#xueyuan" aria-label="北航三校区首页"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 30V13l14-7 14 7v17M13 30V17l7-4 7 4v13M3 33h34M20 13v20"/></svg><span>北航三校区<small>3D CAMPUS EXPLORER</small></span></a>
+      <nav class="campus-tabs" aria-label="选择校区"><button data-campus="xueyuan" class="active" aria-pressed="true">学院路<span>北京 · 海淀</span></button><button data-campus="shahe" aria-pressed="false">沙河<span>北京 · 昌平</span></button><button data-campus="hangzhou" aria-pressed="false">杭州<span>国际校园</span></button></nav>
+      <div class="site-views"><a class="quick-map" id="plan-link" href="map.html" title="直接打开免加载三维模型的楼名地图">平面图</a><button id="about-button" class="quiet-button" aria-label="资料与说明">资料与说明 <span aria-hidden="true">↗</span></button></div>
+    </header>
+    <main id="viewer" aria-label="可交互三维校园" tabindex="0">
+      <div id="canvas-host"></div>
+      <!-- navigation-ui -->
+      <canvas id="name-layer" aria-hidden="true" hidden></canvas>
+      <div id="name-bar" hidden>
+        <div class="name-input"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.75"/><path d="m15 15 6 6"/></svg><input id="name-query" type="search" aria-label="搜索楼名、简称或分座" aria-controls="name-matches" aria-expanded="false" inputmode="search" autocomplete="off" enterkeyhint="search" maxlength="60"></div>
+        <button id="name-density" type="button" aria-pressed="false">全部显示</button>
+        <div id="name-matches" aria-label="定位楼栋和分座" hidden></div>
+      </div>
+      <aside id="name-card" aria-label="已选建筑" hidden>
+        <div><button id="name-picked" title="再定位一次"></button><button id="name-detail">详情 ↗</button><button id="name-dismiss" aria-label="取消选择">×</button></div>
+        <div id="name-wings" aria-label="切换分座"></div>
+      </aside>
+      <div id="name-status" hidden></div>
+      <!-- /navigation-ui -->
+      <aside class="info-panel" id="explorer">
+        <section id="home">
+          <div class="eyebrow"><span class="status-dot"></span> V5 · 三维导览</div>
+          <h1 id="campus-title">学院路校区</h1>
+          <p id="campus-description" class="description"></p>
+          <button id="find" class="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg><span>查找建筑和地标</span><b id="count"></b></button>
+          <div class="section-label">重点地标 <button id="marks" class="back">查看全部地标 ↗</button></div>
+          <button id="open-study" hidden>神舟雕塑与校歌浮雕 <span>位置与单体 ↗</span></button>
+          <div id="landmarks" class="landmarks"></div>
+          <p id="landmark-note" class="landmark-note">点地标名称移动镜头，点右侧箭头查看详情。</p>
+        </section>
+        <section id="directory" hidden>
+          <div class="panel-top"><button class="back home-link">‹&ensp;返回地标</button><span id="result-count" role="status"></span></div>
+          <label class="search-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg><input id="query" type="search" aria-label="输入楼名、雕塑、旧称或编号" placeholder="楼名、雕塑、旧称或编号" maxlength="100" autocomplete="off"></label>
+          <div class="filter-row"><span id="where"></span><select id="level" aria-label="按证据范围筛选"><option value="">全部依据</option></select></div>
+          <div id="results" class="results"></div>
+        </section>
+        <section id="record" hidden>
+          <div class="panel-top"><button class="back" id="return">‹&ensp;返回列表</button><button class="back" id="list">查找建筑</button></div>
+          <div class="record-header"><h2 id="building"></h2><span id="ref-id"></span></div>
+          <div id="flags"></div>
+          <div id="actions"><button id="go">定位</button><button id="pin" aria-pressed="false">标出轮廓</button><button id="refs">来源</button><button id="expand" aria-expanded="false">展开记录</button></div>
+          <div id="near" hidden></div>
+          <div id="record-body"></div>
+        </section>
+      </aside>
+      <button id="hide-panel" class="fold" aria-label="收起面板" title="收起面板" aria-expanded="true">‹</button>
+      <div class="view-tools" aria-label="视图工具">
+        <button id="names" title="回到全景并显示楼名" aria-label="显示楼名并回到全景" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10H14l-2 4-2-4H3V6a2 2 0 0 1 2-2ZM7 8h10M7 12h6"/></svg><span>楼名</span></button>
+        <button id="reset" title="重置全景" aria-label="重置全景">⌂<span>全景</span></button>
+        <button id="top" title="从上方查看" aria-label="俯视"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 6-3 6 3 6-3v12l-6 3-6-3-6 3zM9 5v12M15 8v12"/></svg><span>俯视</span></button>
+        <button id="water-season" hidden aria-label="切换到秋季低水位状态" title="切换到秋季低水位状态" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15q2.5-3 5 0t5 0 5 0 5 0M2 20q2.5-3 5 0t5 0 5 0 5 0M12 2c-.7 1.7-3.6 4.3-3.6 6.5a3.6 3.6 0 0 0 7.2 0C15.6 6.3 12.7 3.7 12 2Z"/></svg><span>看池底</span></button>
+        <button id="canopy" hidden aria-label="隐藏中央大屋顶" title="隐藏中央大屋顶" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5z M2 14l10 5 10-5"/></svg><span>隐屋盖</span></button>
+        <button id="zoom-in" title="放大" aria-label="放大">＋</button><button id="zoom-out" title="缩小" aria-label="缩小">−</button><button id="auto-rotate" title="自动环绕" aria-label="自动环绕" aria-pressed="false">↻</button>
+      </div>
+      <div class="compass" aria-hidden="true"><div id="compass-arrow">↑</div><span>近似北向</span></div>
+      <div class="bottom-bar">
+        <div class="quality-group"><div class="compare" role="group" aria-label="同视角对照"><button data-mode="lite" aria-pressed="true">本次精校</button><button data-mode="previous" aria-pressed="false">上次精校</button><button data-mode="original" aria-pressed="false">原 V4</button></div><span id="model-size">按校区载入</span></div>
+        <p class="controls-hint"><span class="desktop-hint">双击聚焦 · 拖动旋转 · 滚轮缩放 · 右键平移</span><span class="mobile-hint">双点聚焦 · 单指旋转 · 双指缩放或平移</span></p>
+        <button id="info-short" class="info-short" aria-label="模型说明">外观近似模型 ⓘ</button>
+      </div>
+      <section id="loading" class="loading-overlay" aria-live="polite"><div class="loading-card"><div class="loader-mark" aria-hidden="true"><span></span><span></span><span></span></div><h2 id="loading-title">正在载入校园</h2><p id="loading-detail">准备三维场景</p><progress id="progress" max="100" value="0"></progress><div class="loading-meta"><span id="loading-percent">0%</span><span>一次仅载入一个校区模型</span></div><a id="plan-now" class="quick-map" href="map.html">先用轻量平面图查楼 →</a><button id="retry" class="primary-button" hidden>重新加载</button></div></section>
+      <div id="toast" class="toast" role="status" hidden></div>
+    </main>
+    <footer><span>BEIHANG / 三校区外观导览</span><span>V5 · 民间导览 · 位置仅供参考</span></footer>
+  </div>
+  <dialog id="study" aria-labelledby="study-name">
+    <form method="dialog"><button class="dialog-close" aria-label="关闭单体模型">×</button></form>
+    <p class="eyebrow">沙河校区　/　教学楼群与校园雕塑</p>
+    <h2 id="study-name">校园雕塑</h2>
+    <div id="study-tabs" aria-label="选择作品"></div>
+    <div id="study-stage" aria-label="独立展示"></div>
+    <div id="study-actions"><button id="study-front">正面</button><button id="study-camera">实拍角度</button><button id="study-side">侧看</button><button id="study-back">背面</button><span>拖动旋转 · 滚轮或双指缩放</span></div>
+    <p id="study-note"></p>
+    <div class="study-nav"><button id="study-go">前往南侧草坪</button><button id="locate-evidence" aria-expanded="false" aria-controls="location-card">展开位置依据</button></div>
+    <section id="location-card" hidden>
+      <svg viewBox="0 0 280 248" width="270" role="img" aria-label="教学楼群示意图。神舟推定在一号和五号教学楼之间的南侧小草坪。浮雕墙面待核。">
+       <g font-family="system-ui,Microsoft YaHei" font-size="10" fill="#29443c" text-anchor="middle">
+        <rect width="280" height="248" rx="9" fill="#eaf0e9"/>
+        <path d="M26 192H260M32 41V207" stroke="white" stroke-width="17" fill="none"/>
+        <path d="M67 98V163M177 98V163M105 23V83M144 23V84M91 75H156M94 149H158M91 131H156" stroke="#c7cbc4" stroke-width="10" fill="none"/>
+        <g fill="#829c94" stroke="#476b5f" stroke-width="1"><path d="M98 12h22v9h8v-9h21v9h9v-9h22v43H98Z"/><rect x="48" y="79" width="52" height="38"/><rect x="145" y="79" width="50" height="38"/><rect x="48" y="154" width="52" height="37"/><rect x="145" y="154" width="50" height="37"/></g>
+        <g fill="#fff" font-weight="bold"><text x="141" y="40">三号楼</text><text x="74" y="102">二号楼</text><text x="170" y="102">四号楼</text><text x="74" y="177">一号楼</text><text x="170" y="177">五号楼</text></g>
+        <rect x="103" y="157" width="39" height="31" fill="#d4e0d6" stroke="#899f95"/><text x="122" y="176" font-size="9">采光顶</text>
+        <path d="M102 198h41" stroke="#86ad67" stroke-width="10"/>
+        <text x="122" y="140" font-size="9">博苑</text>
+        <path d="M28 213H252" stroke="#c9cfcd" stroke-width="12"/>
+        <text x="60" y="216" font-size="8">车行道</text>
+        <g id="lawn-dot"><circle cx="122" cy="198" r="6" fill="#ce5b30" stroke="#fff" stroke-width="2"/><path d="M127 200l23 26h47" stroke="#bb4e22" fill="none"/><text x="188" y="239" fill="#a1431c" font-weight="600">神舟 · 推定</text></g>
+        <g id="teaching-area" visibility="hidden"><rect x="41" y="7" width="161" height="193" rx="8" fill="none" stroke-dasharray="5 3" stroke="#bd552d" stroke-width="2"/><text x="154" y="238" fill="#aa471e">教学楼群范围 · 墙面待核</text></g>
+        <path d="M246 22l-5 16h10Z" fill="#38544b"/><text x="246" y="51">校图北</text>
+        <text x="237" y="177" fill="#627169" font-size="9">方位示意</text>
+       </g>
+      </svg>
+      <div><h3 id="location-title"></h3><p id="location-a"></p><p id="location-b"></p><p id="location-c"></p></div>
+    </section>
+    <div class="study-footer"><a id="study-link" rel="noopener noreferrer" target="_blank">北航图集 ↗</a>　<a id="school-note" target="_blank" rel="noopener noreferrer" href="https://web.archive.org/web/20170527143318/http://shxq.buaa.edu.cn/xqgk/xqdt/index.htm">校区大事记 ↗</a>　<a id="cross-art" rel="noopener noreferrer" target="_blank">另一份图文 ↗</a></div>
+  </dialog>
+  <dialog id="about-dialog"><form method="dialog"><button class="dialog-close" aria-label="关闭说明">×</button></form><p class="eyebrow">BEIHANG / V5</p><h2>楼名导览与校核依据</h2>
+    <p>点右侧「楼名」回到全景，选择楼名或搜索分座即可定位。密集区域会优先显示主要建筑，放大可展开更多标签，也可点「全部显示」。图钉落在楼体附近，不能指示具体入口或通行路线。旧图分片合并标注，无现址的记录只在资料中列出。未核实正式名称的建筑沿用模型中的方位描述。</p>
+    <p>分座与简称参考<a href="https://yzb.buaa.edu.cn/kaochangjiaoshishiyi2019.pdf" target="_blank" rel="noopener noreferrer">新主楼考点图</a>、<a href="https://www.buaa.edu.cn/xygk/xydt1/shxq.htm" target="_blank" rel="noopener noreferrer">沙河校区平面图</a>、<a href="https://www.buaa.edu.cn/xygk/xydt1/hzgjxy.htm" target="_blank" rel="noopener noreferrer">杭州国际校园地图</a>和<a href="https://xyh.buaa.edu.cn/info/1229/3610.htm" target="_blank" rel="noopener noreferrer">北航校友网《遥记主M》</a>。新主楼 H 座标在模型北侧连桥，位置为推定。沙河主楼也称国实楼。校内叫法与课程表可能不同。</p>
+    <p>选择「本次精校」「上次精校」或「原 V4」，可以在相同视角对照三个版本。上次精校对应 2026 年 12 月 26 日上午的多视角精校版。点选模型按平面轮廓匹配，密集楼群、架空廊与重叠屋盖可能需要按名称查找。原版视图仍使用校核后的索引。沙河两次精校模型均支持「看池底」与「看倒影」，对应秋季低水位和注水状态。杭州校区点「隐屋盖」可查看中央各楼和中庭。俯视跟随当前中心，按「全景」可回到全校。</p>
+    <h3>记录与范围</h3><p>按三个校区逐项复核 438 条记录，含在教学楼群南侧草坪近似复位的《神舟》。浮雕单独展示。名称按当前索引显示，早期模型可能缺少对应实物。</p><p>逐项检查了原图 357 条记录，还补入 39 条独立屋面、连接体或场地和 42 条独立地标。楼翼、同楼分片和露天场地均有单独记录。29 条并入相关轮廓。12 条历史或待核记录不单独建楼。</p>
+    <h3>如何读证据</h3><p>「单体实景」表示能从实景认出该单体的部分外观。「俯视为主」主要确认屋顶和方位。「组团参照」只能确认同排或组团特征。「图示为主」依赖地图和相邻关系。「现状待核」缺少可确认的独立现存楼体。照片、航拍和楼层资料未覆盖所有立面。</p>
+    <h3>资料时间与使用范围</h3><p>以 2026 年 10 月的北京两校区图和杭州国际校园图核对位置。北京俯视影像为 2026 年 1 月，杭州为 2025 年 2 至 3 月，另参考工程资料、实景照片和招生全景。规划区和在建项目按可核阶段表示。楼高、窗格、背面、植物与道路均有估计。方位描述以校图为准。指北针按俯视影像估算，沙河校图的上方与正北有夹角。沙河东、西门目前只确认入口区位。学院路东门和沙河南门已按实景重建。沙河“神舟雕塑”和校歌浮雕可单独查看，具体位置待查。通行请以校方通知为准。</p>
+    <p>本版使用 2026 年 12 月 26 日的逐栋复核模型，基于 2026 年 10 月 9 日制作的 V4 发布模型。保留原模型供对照，未使用风格化版本。仅供外观导览，无法用于测量、施工或无障碍路线判断。</p>
+    <p class="muted">资料链接按需联网。相同全景页面可依记录中的场景名切换。网页未嵌入第三方照片。平面资料含北航校园图、Esri World Imagery / Vantor、<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors · ODbL</a>。渲染采用 Three.js。</p>
+  </dialog>
+  <noscript><div class="noscript">请启用 JavaScript 并使用支持 WebGL 2 的浏览器。</div></noscript>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
